@@ -1045,9 +1045,17 @@ class Handler(SimpleHTTPRequestHandler):
                         blur_height_px = max(2, min(height, int(height * blur_height_percent / 100) // 2 * 2))
                         blur_x_px = max(0, min(width - blur_width_px, int(width * blur_x_percent / 100) // 2 * 2))
                         blur_y_px = max(0, min(height - blur_height_px, int(height * blur_y_percent / 100) // 2 * 2))
+                        blur_target_radius = max(18, min(50, round(min(height, width) * 0.025)))
+                        blur_min_dimension = min(blur_width_px, blur_height_px)
+                        blur_luma_radius = max(0, min(blur_target_radius, blur_min_dimension // 2 - 1))
+                        blur_chroma_radius = max(0, min(blur_target_radius, blur_min_dimension // 4 - 1))
+                        blur_filter = (
+                            f"boxblur=luma_radius={blur_luma_radius}:luma_power=2:"
+                            f"chroma_radius={blur_chroma_radius}:chroma_power=2"
+                        )
                         filter_parts.extend([
                             "[0:v]split=2[blurbase][blursource]",
-                            f"[blursource]crop=w={blur_width_px}:h={blur_height_px}:x={blur_x_px}:y={blur_y_px},boxblur={max(18, min(50, round(min(height, width) * 0.025)))}:2[blurpatch]",
+                            f"[blursource]crop=w={blur_width_px}:h={blur_height_px}:x={blur_x_px}:y={blur_y_px},{blur_filter}[blurpatch]",
                             f"[blurbase][blurpatch]overlay=x={blur_x_px}:y={blur_y_px}[vbase0]",
                         ])
                     else:
