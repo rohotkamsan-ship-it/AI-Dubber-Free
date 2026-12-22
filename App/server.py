@@ -207,7 +207,7 @@ class Handler(SimpleHTTPRequestHandler):
             except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
                 return
             return
-        if self.path == "/api/progress":
+        if requested_path == "/api/progress":
             with PROGRESS_LOCK:
                 body = json.dumps(PROGRESS, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
@@ -216,7 +216,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path == "/api/health":
+        if requested_path == "/api/health":
             body = json.dumps({"ok": True, "voices": VOICES, "appVersion": APP_VERSION}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -224,7 +224,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path == "/api/app-update/check":
+        if requested_path == "/api/app-update/check":
             try:
                 request = urllib.request.Request(
                     f"https://api.github.com/repos/{APP_UPDATE_REPOSITORY}/releases/latest",
