@@ -25,7 +25,9 @@ jobs:
           Copy-Item Install.bat, Install-AI-Dubber-Free.ps1, INSTALL.txt -Destination $staging
           robocopy App (Join-Path $staging 'App') /E /R:2 /W:1 /XD .venv Data __pycache__ /XF .export-subtitles.srt *.pyc
           if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0
           Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -CompressionLevel Optimal
+          exit 0
 
       - name: Publish release asset
         uses: softprops/action-gh-release@v2
