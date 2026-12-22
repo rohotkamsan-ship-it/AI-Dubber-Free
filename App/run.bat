@@ -14,12 +14,17 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
   )
 )
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+findstr /R /V /C:"^[ ]*#" /C:"^[ ]*$" requirements.txt >nul
 if errorlevel 1 (
-  echo.
-  echo Install failed. Check your internet connection and Python installation.
-  pause
-  exit /b 1
+  echo No additional Python packages are required.
+) else (
+  ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
+  if errorlevel 1 (
+    echo.
+    echo Install failed. Check your internet connection and Python installation.
+    pause
+    exit /b 1
+  )
 )
 "%~dp0.venv\Scripts\python.exe" "%~dp0server.py"
 pause
