@@ -144,6 +144,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         requested_path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        if requested_path == "/api/remove-vocals/check":
+            self.handle_remove_vocals_check()
+            return
         if self.path.startswith("/api/export-video/download"):
             try:
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -1147,6 +1150,25 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as exc:
             self._send_json(400, {"error": str(exc)})
 
+    def handle_remove_vocals_check(self) -> None:
+        """Check model/runtime readiness before the browser uploads a large video."""
+        try:
+            missing_audio_packages = [name for name in ("numpy", "torch", "demucs")
+                                      if importlib.util.find_spec(name) is None]
+            if missing_audio_packages:
+                missing_names = ", ".join(missing_audio_packages)
+                raise RuntimeError(
+                    f"ខ្វះ package {missing_names} សម្រាប់ AI Remove Vocal។ "
+                    "សូមដំណើរការ install-remove-vocals.bat ម្តងទៀត។"
+                )
+            import torch
+            if not shutil.which("ffmpeg"):
+                raise RuntimeError("ត្រូវការដំឡើង FFmpeg ដើម្បីដកសំឡេងចេញពីវីដេអូ។")
+            self._send_json(200, {"ok": True, "device": "cuda" if torch.cuda.is_available() else "cpu"})
+        except Exception as exc:
+            message = str(exc)
+            self.log_error("Remove Vocal preflight failed: %s", message)
+            self._send_json(503, {"ok": False, "error": message})
     def handle_remove_vocals(self) -> None:
         try:
             job_id = self.headers.get("X-Batch-Job-Id", "").strip()
@@ -1283,6 +1305,7 @@ class Handler(SimpleHTTPRequestHandler):
             set_progress(phase="disconnected", error="ការតភ្ជាប់ត្រូវបានបិទកំឡុងពេល AI Remove Vocal។")
         except Exception as exc:
             message = str(exc)
+            self.log_error("Remove Vocal failed: %s", message)
             set_progress(phase="error", error=message, message=message)
             try:
                 self._send_json(500, {"error": message})
