@@ -1128,12 +1128,16 @@ class Handler(SimpleHTTPRequestHandler):
                             f"adelay={delay_ms}|{delay_ms}[{label}]"
                         )
                         audio_labels.append(f"[{label}]")
-                    mix_inputs = "".join(audio_labels)
-                    filter_parts.append(
-                        f"{mix_inputs}amix=inputs={len(audio_labels)}:duration=longest:dropout_transition=0:normalize=0,"
-                        "alimiter=limit=0.98,loudnorm=I=-13:TP=-1.0:LRA=7,alimiter=limit=0.98[aout]"
-                    )
-                    audio_map = "[aout]"
+                    if ad_audio_overlays:
+                        mix_inputs = "".join(audio_labels)
+                        filter_parts.append(
+                            f"{mix_inputs}amix=inputs={len(audio_labels)}:duration=longest:dropout_transition=0:normalize=0,"
+                            "alimiter=limit=0.98,loudnorm=I=-13:TP=-1.0:LRA=7,alimiter=limit=0.98[aout]"
+                        )
+                        audio_map = "[aout]"
+                    else:
+                        # Keep the background mix's dynamics after its single loudness pass.
+                        audio_map = "[mainaudio]"
 
                 if filter_parts:
                     command.extend(["-filter_complex", ";".join(filter_parts)])
