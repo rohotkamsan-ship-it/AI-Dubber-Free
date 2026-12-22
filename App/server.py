@@ -28,6 +28,7 @@ import unicodedata
 import uuid
 import webbrowser
 import wave
+import zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -216,7 +217,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if self.path == "/api/health":
-            body = json.dumps({"ok": True, "voices": VOICES}).encode()
+            body = json.dumps({"ok": True, "voices": VOICES, "appVersion": APP_VERSION}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -272,6 +273,76 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def handle_app_update_install(self) -> None:
+        update_dir = None
+        try:
+            with PROGRESS_LOCK:
+                current_phase = str(PROGRESS.get("phase", "idle"))
+            if current_phase not in {"idle", "done", "error", "disconnected"}:
+                raise RuntimeError("សូមរង់ចាំការងារបច្ចុប្បន្នឱ្យចប់ មុន Update កម្មវិធី។")
+            request = urllib.request.Request(
+                f"https://api.github.com/repos/{APP_UPDATE_REPOSITORY}/releases/latest",
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "AI-Dubber-Free-Updater"},
+            )
+            with urllib.request.urlopen(request, timeout=20) as response:
+                release = json.loads(response.read().decode("utf-8"))
+            latest = str(release.get("tag_name", "")).strip().lstrip("vV")
+            asset = next((item for item in release.get("assets", [])
+                          if item.get("name") == APP_UPDATE_ASSET), None)
+            if not latest or not asset:
+                raise RuntimeError("GitHub Release មិនមាន Installer ZIP ទេ។")
+            current_parts = tuple(int(part) for part in re.findall(r"\d+", APP_VERSION))
+            latest_parts = tuple(int(part) for part in re.findall(r"\d+", latest))
+            width = max(len(current_parts), len(latest_parts), 3)
+            if latest_parts + (0,) * (width - len(latest_parts)) <= current_parts + (0,) * (width - len(current_parts)):
+                self._send_json(200, {"ok": True, "updateAvailable": False, "currentVersion": APP_VERSION})
+                return
+            update_dir = APP_TEMP_DIR / ("ai-dubber-update-" + uuid.uuid4().hex)
+            staging = update_dir / "staged"
+            update_dir.mkdir(parents=True, exist_ok=False)
+            archive_path = update_dir / APP_UPDATE_ASSET
+            download_request = urllib.request.Request(
+                str(asset.get("browser_download_url", "")),
+                headers={"User-Agent": "AI-Dubber-Free-Updater", "Accept": "application/octet-stream"},
+            )
+            with urllib.request.urlopen(download_request, timeout=180) as response, archive_path.open("wb") as target:
+                length = int(response.headers.get("Content-Length", "0") or 0)
+                if length > 100 * 1024 * 1024:
+                    raise RuntimeError("Installer ZIP ធំពេក មិនអាច Update ដោយស្វ័យប្រវត្តិបានទេ។")
+                shutil.copyfileobj(response, target, length=1024 * 1024)
+            digest = str(asset.get("digest", ""))
+            if digest.startswith("sha256:") and hashlib.sha256(archive_path.read_bytes()).hexdigest() != digest[7:]:
+                raise RuntimeError("Installer ZIP មិនត្រូវនឹង SHA-256 ពី GitHub ទេ។")
+            staging.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(archive_path) as package:
+                root = staging.resolve()
+                for member in package.infolist():
+                    target = (staging / member.filename).resolve()
+                    if os.path.commonpath((str(root), str(target))) != str(root):
+                        raise RuntimeError("Installer ZIP មានផ្លូវឯកសារមិនត្រឹមត្រូវ។")
+                package.extractall(staging)
+            updater = staging / "Update-AI-Dubber-Free.ps1"
+            if not updater.is_file() or not (staging / "App" / "server.py").is_file():
+                raise RuntimeError("Installer ZIP ខ្វះឯកសារសម្រាប់ Update ដោយស្វ័យប្រវត្តិ។")
+            startup = subprocess.STARTUPINFO() if hasattr(subprocess, "STARTUPINFO") else None
+            creation_flags = 0
+            if startup is not None:
+                startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startup.wShowWindow = 0
+                creation_flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            subprocess.Popen(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(updater),
+                 "-AppPath", str(ROOT), "-ServerPid", str(os.getpid()), "-StagingPath", str(staging),
+                 "-UpdateRoot", str(update_dir), "-Version", latest],
+                cwd=str(ROOT), startupinfo=startup, creationflags=creation_flags, close_fds=True,
+            )
+            self._send_json(202, {"ok": True, "restarting": True, "latestVersion": latest})
+        except Exception as exc:
+            if update_dir:
+                shutil.rmtree(update_dir, ignore_errors=True)
+            message = str(exc)
+            self.log_error("App update failed: %s", message)
+            self._send_json(502, {"ok": False, "error": message})
     def handle_translate_srt(self) -> None:
         try:
             size = int(self.headers.get("Content-Length", "0"))
@@ -534,7 +605,9 @@ class Handler(SimpleHTTPRequestHandler):
         # Log request arrival immediately; the standard HTTP access log is emitted
         # only when the long-running media job sends its response.
         self.log_message("POST %s started (%s bytes)", self.path, self.headers.get("Content-Length", "unknown"))
-        if self.path == "/api/video-to-srt":
+        if self.path == "/api/app-update/install":
+            self.handle_app_update_install()
+            return        if self.path == "/api/video-to-srt":
             self.handle_video_to_srt()
             return
         if self.path == "/api/translate-srt":

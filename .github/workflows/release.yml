@@ -22,7 +22,7 @@ jobs:
           $staging = Join-Path $env:RUNNER_TEMP 'AI-Dubber-Free-Installer'
           $zip = Join-Path $env:GITHUB_WORKSPACE 'AI-Dubber-Free-Installer.zip'
           New-Item -ItemType Directory -Force -Path (Join-Path $staging 'App') | Out-Null
-          Copy-Item Install.bat, Install-AI-Dubber-Free.ps1, INSTALL.txt -Destination $staging
+          Copy-Item Install.bat, Install-AI-Dubber-Free.ps1, Update-AI-Dubber-Free.ps1, INSTALL.txt -Destination $staging
           robocopy App (Join-Path $staging 'App') /E /R:2 /W:1 /XD .venv Data __pycache__ /XF .export-subtitles.srt *.pyc
           if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
           $global:LASTEXITCODE = 0
