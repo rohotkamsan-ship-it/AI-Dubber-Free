@@ -607,7 +607,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.log_message("POST %s started (%s bytes)", self.path, self.headers.get("Content-Length", "unknown"))
         if self.path == "/api/app-update/install":
             self.handle_app_update_install()
-            return        if self.path == "/api/video-to-srt":
+            return
+        if self.path == "/api/video-to-srt":
             self.handle_video_to_srt()
             return
         if self.path == "/api/translate-srt":
