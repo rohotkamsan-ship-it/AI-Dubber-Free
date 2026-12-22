@@ -1,0 +1,20 @@
+AI DUBBER FREE — WINDOWS INSTALLER
+
+INSTALL
+1. Extract AI-Dubber-Free-Installer.zip to a folder.
+2. Double-click Install.bat.
+3. If needed, approve installation of Python 3.10 and FFmpeg through winget.
+4. Choose the app installation folder. The installer creates an AI Dubber Free shortcut on the Desktop and opens the app.
+
+REQUIREMENTS
+- Windows 10/11 with winget for automatic prerequisite setup.
+- Python 3.9 or newer.
+- FFmpeg (ffmpeg and ffprobe).
+- Internet for Edge TTS (Render) or Gemini TTS.
+- Chrome or Edge for Batch folder access.
+
+If winget is unavailable, install Python and FFmpeg manually, then run Install.bat again.
+Remove Vocal is optional and has a separate install-remove-vocals.bat; it downloads large AI packages.
+
+If setup shows an error, send the dialog screenshot or the log at %TEMP%\AI-Dubber-Free-Install.log.
+

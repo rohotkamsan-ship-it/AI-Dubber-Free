@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="8" x2="86" y2="90" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#182942"/>
+      <stop offset="1" stop-color="#241F57"/>
+    </linearGradient>
+    <linearGradient id="mic" x1="37" y1="18" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#91F2FF"/>
+      <stop offset="1" stop-color="#61A7FF"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="22" y1="70" x2="76" y2="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#55F0D0"/>
+      <stop offset="1" stop-color="#7C8DFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="90" height="90" rx="25" fill="url(#bg)"/>
+  <rect x="3.75" y="3.75" width="88.5" height="88.5" rx="24.25" stroke="#8AA5FF" stroke-opacity=".42" stroke-width="1.5"/>
+  <path d="M34 38V34a14 14 0 0 1 28 0v17a14 14 0 0 1-28 0v-5" stroke="url(#mic)" stroke-linecap="round" stroke-width="6"/>
+  <path d="M26 44v7a22 22 0 0 0 44 0v-7M48 73v7m-12 0h24" stroke="#EAF2FF" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <path d="M21 69h3m7-5v10m8-14v18m8-11v8m8-15v18m8-12v6m8-11v15m8-9v3" stroke="url(#wave)" stroke-linecap="round" stroke-width="3.5"/>
+</svg>

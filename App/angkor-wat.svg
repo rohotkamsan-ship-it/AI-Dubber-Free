@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" fill="none">
+<defs>
+ <linearGradient id="g" x1="0" y1="0" x2="900" y2="300" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE8A0"/><stop offset=".5" stop-color="#D5A84C"/><stop offset="1" stop-color="#FFF0BC"/></linearGradient>
+ <linearGradient id="f" x1="450" y1="40" x2="450" y2="275" gradientUnits="userSpaceOnUse"><stop stop-color="#F6D67F" stop-opacity=".2"/><stop offset="1" stop-color="#C18B38" stop-opacity=".025"/></linearGradient>
+ <filter id="soft" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter>
+</defs>
+<!-- classic five lotus towers in Angkor Wat's quincunx layout -->
+<g stroke="url(#g)" stroke-linejoin="round" stroke-linecap="round">
+ <g opacity=".8" stroke-width="2.2">
+  <path d="M68 258h764M92 270h716M130 282h640"/>
+  <path d="M112 256v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29m30 0v-29h18v29"/>
+  <path d="M95 227h710l-24-17H119l-24 17Z" fill="url(#f)"/>
+  <path d="M164 208h572l-25-17H189l-25 17Z" fill="url(#f)"/>
+  <path d="M235 189h430l-25-17H260l-25 17Z" fill="url(#f)"/>
+  <path d="M308 170h284l-22-16H330l-22 16Z" fill="url(#f)"/>
+  <path d="M374 152h152l-18-15h-116l-18 15Z" fill="url(#f)"/>
+ </g>
+ <!-- central prasat -->
+ <g transform="translate(450 18) scale(1 .92)" stroke-width="2.6">
+  <path d="M0 5c-5 16-24 28-24 43 0 9 10 15 24 15s24-6 24-15C24 33 5 21 0 5Z" fill="url(#f)"/>
+  <path d="M0 63v14m-8-10 8 10 8-10M-32 102h64l-8-22H-24l-8 22Zm-17 26h98l-10-25h-78l-10 25Zm-18 29h134l-12-28h-110l-12 28Zm-20 32h174l-16-31h-142l-16 31Zm-22 34h218l-20-33h-178l-20 33Z" fill="url(#f)"/>
+  <path d="M-57 128v-14l25-18 24 18v14m16 0v-14l24-18 25 18v14m-126 44v-15l28-21 28 21v15m22 0v-15l28-21 28 21v15"/>
+  <path d="M-76 223v-19h152v19M-25 223v-38h50v38M-14 185v-15h28v15"/>
+ </g>
+ <!-- four surrounding lotus towers -->
+ <g transform="translate(300 98) scale(.67 .67)" stroke-width="3">
+  <path d="M0 5c-5 16-24 28-24 43 0 9 10 15 24 15s24-6 24-15C24 33 5 21 0 5Z" fill="url(#f)"/><path d="M0 63v14m-8-10 8 10 8-10M-32 102h64l-8-22H-24l-8 22Zm-17 26h98l-10-25h-78l-10 25Zm-18 29h134l-12-28h-110l-12 28Zm-20 32h174l-16-31h-142l-16 31Zm-22 34h218l-20-33h-178l-20 33Z" fill="url(#f)"/><path d="M-57 128v-14l25-18 24 18v14m16 0v-14l24-18 25 18v14m-126 44v-15l28-21 28 21v15m22 0v-15l28-21 28 21v15m-76 51v-38h50v38"/>
+ </g>
+ <g transform="translate(600 98) scale(.67 .67)" stroke-width="3">
+  <path d="M0 5c-5 16-24 28-24 43 0 9 10 15 24 15s24-6 24-15C24 33 5 21 0 5Z" fill="url(#f)"/><path d="M0 63v14m-8-10 8 10 8-10M-32 102h64l-8-22H-24l-8 22Zm-17 26h98l-10-25h-78l-10 25Zm-18 29h134l-12-28h-110l-12 28Zm-20 32h174l-16-31h-142l-16 31Zm-22 34h218l-20-33h-178l-20 33Z" fill="url(#f)"/><path d="M-57 128v-14l25-18 24 18v14m16 0v-14l24-18 25 18v14m-126 44v-15l28-21 28 21v15m22 0v-15l28-21 28 21v15m-76 51v-38h50v38"/>
+ </g>
+ <g transform="translate(160 150) scale(.45 .45)" stroke-width="4">
+  <path d="M0 5c-5 16-24 28-24 43 0 9 10 15 24 15s24-6 24-15C24 33 5 21 0 5Z" fill="url(#f)"/><path d="M0 63v14m-8-10 8 10 8-10M-32 102h64l-8-22H-24l-8 22Zm-17 26h98l-10-25h-78l-10 25Zm-18 29h134l-12-28h-110l-12 28Zm-20 32h174l-16-31h-142l-16 31Zm-22 34h218l-20-33h-178l-20 33Z" fill="url(#f)"/><path d="M-57 128v-14l-32 18m72-18 32 18m-98 44-28-19m68 19 28-19m-68 70v-38h50v38"/>
+ </g>
+ <g transform="translate(740 150) scale(.45 .45)" stroke-width="4">
+  <path d="M0 5c-5 16-24 28-24 43 0 9 10 15 24 15s24-6 24-15C24 33 5 21 0 5Z" fill="url(#f)"/><path d="M0 63v14m-8-10 8 10 8-10M-32 102h64l-8-22H-24l-8 22Zm-17 26h98l-10-25h-78l-10 25Zm-18 29h134l-12-28h-110l-12 28Zm-20 32h174l-16-31h-142l-16 31Zm-22 34h218l-20-33h-178l-20 33Z" fill="url(#f)"/><path d="M-57 128v-14l-32 18m72-18 32 18m-98 44-28-19m68 19 28-19m-68 70v-38h50v38"/>
+ </g>
+ <!-- long galleries and iconic entrance stairway -->
+ <path d="M130 226h640M174 207h552M244 188h412M315 169h270M374 151h152" stroke-width="2.4"/>
+ <path d="M420 256v-29h60v29m-45-29v-30h30v30m-22-30v-19h14v19" stroke-width="2.2"/>
+ <path d="M90 226h720m-42-18 26 18m-650-18-26 18M280 189l-25 19m390-19 25 19" stroke-width="1.6" opacity=".55"/>
+</g>
+<path d="M60 290h780" stroke="url(#g)" stroke-opacity=".3" stroke-width="2"/>
+<path d="M322 296h256" stroke="#F4D381" stroke-opacity=".25" stroke-width="1.5" filter="url(#soft)"/>
+</svg>

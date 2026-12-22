@@ -1,0 +1,11 @@
+# Local Python environment and user/runtime data
+App/.venv/
+App/Data/
+App/__pycache__/
+App/.export-subtitles.srt
+App/.generated-*
+App/*.pyc
+# Local package outputs
+AI-Dubber-Free-updated.zip
+AI-Dubber-Free-Installer.zip
+release-staging/

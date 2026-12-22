@@ -1,0 +1,34 @@
+name: Build and publish release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build installer package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $staging = Join-Path $env:RUNNER_TEMP 'AI-Dubber-Free-Installer'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'AI-Dubber-Free-Installer.zip'
+          New-Item -ItemType Directory -Force -Path (Join-Path $staging 'App') | Out-Null
+          Copy-Item Install.bat, Install-AI-Dubber-Free.ps1, INSTALL.txt -Destination $staging
+          robocopy App (Join-Path $staging 'App') /E /R:2 /W:1 /XD .venv Data __pycache__ /XF .export-subtitles.srt *.pyc
+          if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+          Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -CompressionLevel Optimal
+
+      - name: Publish release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: AI-Dubber-Free-Installer.zip
