@@ -2903,7 +2903,7 @@ def make_timed_mp3(cues: list[dict], audio_parts: list[bytes], voice_effect: str
         encoded = subprocess.run(
             [ffmpeg, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", concat_list.name,
              "-af", audio_filter, "-ar", str(sample_rate), "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", output.name],
-            capture_output=True, text=True, timeout=600, cwd=temp,
+            capture_output=True, text=True, timeout=7200, cwd=temp,
         )
         if encoded.returncode != 0:
             detail = (encoded.stderr or "").strip()[-500:]
