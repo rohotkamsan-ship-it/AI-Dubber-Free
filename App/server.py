@@ -381,8 +381,9 @@ class Handler(SimpleHTTPRequestHandler):
             if not cues:
                 raise ValueError("មិនឃើញជួរ SRT ត្រឹមត្រូវទេ។")
 
-            for chunk_start in range(0, len(cues), 30):
-                chunk = cues[chunk_start:chunk_start + 30]
+            chunks = [(start, cues[start:start + 30]) for start in range(0, len(cues), 30)]
+
+            def translate_chunk(chunk_start: int, chunk: list[dict]) -> tuple[int, list[str]]:
                 source_rows = [{"index": i, "text": cue["text"]} for i, cue in enumerate(chunk)]
                 request_payload = {
                     "contents": [{"role": "user", "parts": [{"text": (
@@ -395,13 +396,12 @@ class Handler(SimpleHTTPRequestHandler):
                             "index": {"type": "integer"}, "khmer_text": {"type": "string"}}, "required": ["index", "khmer_text"]}}}, "required": ["translations"]
                     }, "maxOutputTokens": 8192},
                 }
-                translated = None
                 errors = []
                 for attempt in range(len(api_keys) * len(models)):
                     key = api_keys[attempt % len(api_keys)]
                     model = models[(attempt // len(api_keys)) % len(models)]
                     try:
-                        set_progress(phase="translate-srt", done=chunk_start, total=len(cues), message=f"កំពុងបកប្រែ SRT {chunk_start + 1}-{chunk_start + len(chunk)}/{len(cues)}...")
+                        set_progress(phase="translate-srt", message=f"Gemini កំពុងបកប្រែ SRT បាច់ទី {chunk_start // 30 + 1}/{len(chunks)}...")
                         body, _ = gemini_request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", key,
                             json.dumps(request_payload, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json"}, timeout=120)
                         result = json.loads(body.decode("utf-8"))
@@ -415,16 +415,25 @@ class Handler(SimpleHTTPRequestHandler):
                             raise RuntimeError("Gemini មិនបានបកប្រែគ្រប់ជួរទេ។")
                         if any(contains_non_khmer_letters(value) for value in values):
                             raise RuntimeError("មានអក្សរភាសាដើមនៅសល់ក្នុងលទ្ធផល។")
-                        translated = values
-                        break
+                        return chunk_start, values
                     except Exception as exc:
                         errors.append(str(exc))
-                if translated is None:
-                    raise RuntimeError(f"បកប្រែ SRT បរាជ័យនៅជួរទី {chunk_start + 1}៖ {errors[-1] if errors else 'Gemini error'}")
-                for cue, value in zip(chunk, translated):
-                    cue["translated"] = value
-                set_progress(done=chunk_start + len(chunk), total=len(cues))
+                raise RuntimeError(f"បកប្រែ SRT បរាជ័យនៅជួរទី {chunk_start + 1}៖ {errors[-1] if errors else 'Gemini error'}")
 
+            translated_count = 0
+            worker_count = min(VIDEO_TRANSCRIBE_WORKERS, len(chunks), max(1, len(api_keys) * 2))
+            set_progress(phase="translate-srt", done=0, total=len(cues),
+                         message=f"កំពុងបកប្រែ SRT {len(cues)} ជួរ (ដំណើរការ {worker_count} បាច់ស្របគ្នា)...")
+            with concurrent.futures.ThreadPoolExecutor(max_workers=worker_count) as pool:
+                futures = {pool.submit(translate_chunk, start, chunk): (start, chunk) for start, chunk in chunks}
+                for future in concurrent.futures.as_completed(futures):
+                    chunk_start, values = future.result()
+                    chunk = cues[chunk_start:chunk_start + len(values)]
+                    for cue, value in zip(chunk, values):
+                        cue["translated"] = value
+                    translated_count += len(values)
+                    set_progress(phase="translate-srt", done=translated_count, total=len(cues),
+                                 message=f"បានបកប្រែ SRT {translated_count}/{len(cues)} ជួរ...")
             output = "\n\n".join(f"{cue['number']}\n{cue['time']}\n{cue['marker']}{cue['translated']}" for cue in cues) + "\n"
             self._send_json(200, {"ok": True, "srt": output, "count": len(cues)})
             set_progress(phase="done", done=len(cues), total=len(cues), message="បកប្រែ SRT រួចរាល់។")
