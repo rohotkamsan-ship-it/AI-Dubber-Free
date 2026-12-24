@@ -585,7 +585,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not api_keys:
                 raise ValueError("សូមបន្ថែម Gemini API key យ៉ាងតិចមួយពី Google AI Studio មុនសិន។")
             if len(api_keys) > MAX_GEMINI_API_KEYS:
-                raise ValueError("អាចរក្សាទុក Gemini API key បានអតិបរមា {MAX_GEMINI_API_KEYS} គ្រាប់។")
+                raise ValueError(f"អាចរក្សាទុក Gemini API key បានអតិបរមា {MAX_GEMINI_API_KEYS} គ្រាប់។")
             model = self.headers.get("X-Gemini-Model", GEMINI_MODEL).strip()
             try:
                 requested_models = json.loads(self.headers.get("X-Gemini-Models", "[]"))
