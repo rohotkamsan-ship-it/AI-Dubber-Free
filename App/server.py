@@ -84,6 +84,8 @@ CUE_CACHE = APP_TEMP_DIR / "srt-smart-voice-cue-cache"
 CUE_CACHE_LOCK = threading.Lock()
 VIDEO_CACHE = APP_TEMP_DIR / "srt-smart-voice-video-cache"
 VIDEO_CACHE_LOCK = threading.Lock()
+TRANSCRIPT_CACHE_DIR = DATA_DIR / "TranscriptCache"
+TRANSCRIPT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024
 MAX_OVERLAY_BYTES = 512 * 1024 * 1024
 REMOVE_VOCAL_VERSION = "demucs-chunk90-crossfade3-minus-v3"
@@ -145,6 +147,30 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         requested_path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        if requested_path == "/api/transcript-cache":
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            cache_key = query.get("key", [""])[0]
+            if not re.fullmatch(r"[0-9a-f]{64}", cache_key):
+                self._send_json(400, {"ok": False, "error": "Cache key មិនត្រឹមត្រូវទេ។"})
+                return
+            cache_path = TRANSCRIPT_CACHE_DIR / f"{cache_key}.json"
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if not isinstance(cached, dict) or not cached.get("source_srt") or not cached.get("khmer_srt"):
+                    raise ValueError("Invalid transcript cache")
+                srt_time_re = re.compile(r"(?m)^\s*\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}\s*$")
+                if not srt_time_re.search(cached["source_srt"]) or not srt_time_re.search(cached["khmer_srt"]):
+                    raise ValueError("Invalid transcript cache")
+                self._send_json(200, {"ok": True, "cached": True, **cached})
+            except FileNotFoundError:
+                self._send_json(404, {"ok": False, "cached": False})
+            except Exception:
+                try:
+                    cache_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                self._send_json(404, {"ok": False, "cached": False})
+            return
         if requested_path == "/api/remove-vocals/check":
             self.handle_remove_vocals_check()
             return
@@ -597,6 +623,20 @@ class Handler(SimpleHTTPRequestHandler):
                         if received == size or received % (8 * 1024 * 1024) < len(block):
                             set_progress(done=received, total=size)
                 result = gemini_transcribe_and_translate_video(video_path, temp, api_keys, models)
+
+            cache_key = self.headers.get("X-Transcript-Cache-Key", "").strip().lower()
+            if re.fullmatch(r"[0-9a-f]{64}", cache_key):
+                cache_path = TRANSCRIPT_CACHE_DIR / f"{cache_key}.json"
+                cache_temp = cache_path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+                try:
+                    cache_temp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+                    os.replace(cache_temp, cache_path)
+                except OSError as exc:
+                    self.log_error("Could not save transcript cache: %s", exc)
+                    try:
+                        cache_temp.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
             self._send_json(200, result)
             set_progress(phase="done", done=result["count"], total=result["count"], message="រួចរាល់។")
@@ -2994,3 +3034,4 @@ if __name__ == "__main__":
             ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
         server.server_close()
         cleanup_temporary_media()
+
