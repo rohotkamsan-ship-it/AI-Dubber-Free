@@ -2131,13 +2131,22 @@ def gemini_transcribe_chunk(path: Path, api_keys: list[str], index: int, total: 
             break
         key_position, model_position = next_pair
 
-    # Keep retrying until a chunk succeeds. This keeps a long transcript job
-    # alive through transient outages, quota errors, invalid model names, and
-    # incomplete model responses, without asking the user to restart it.
+    # Retry transient failures, but stop cycling a key/model pair after Gemini
+    # reports its per-day request quota. These quotas do not recover during a
+    # long transcription job, so retrying the same pair indefinitely looks like
+    # a hang. Other configured projects/models are still tried first.
     attempt_position = 0
+    daily_quota_pairs: set[tuple[int, int]] = set()
     while True:
-        pair_position = attempt_position % len(pairs)
-        key_position, model_position = pairs[pair_position]
+        available_pairs = [pair for pair in pairs if pair not in daily_quota_pairs]
+        if not available_pairs:
+            raise RuntimeError(
+                f"Gemini quota ប្រចាំថ្ងៃអស់សម្រាប់ផ្នែកទី {index + 1}/{total} លើ Key និង Model ទាំងអស់។ "
+                "សូមប្រើ API key ពី Google Cloud project ផ្សេងដែលមាន quota ឬរង់ចាំ quota កំណត់ឡើងវិញ រួចចុច Transcript/Translate ម្តងទៀត។ "
+                "ផ្នែកដែលបានដំណើរការរួចត្រូវបានរក្សាទុកក្នុង cache នៅលើម៉ាស៊ីននេះ។"
+            )
+        pair_position = attempt_position % len(available_pairs)
+        key_position, model_position = available_pairs[pair_position]
         api_key = ordered_keys[key_position]
         model = ordered_models[model_position]
         key_number = ((start + key_position) % len(api_keys)) + 1
@@ -2152,15 +2161,41 @@ def gemini_transcribe_chunk(path: Path, api_keys: list[str], index: int, total: 
             except Exception as recovery_error:
                 raise RuntimeError(f"បាត់ឯកសារសំឡេងផ្នែក {index + 1}/{total} ហើយបង្កើតឡើងវិញមិនបាន៖ {recovery_error}") from recovery_error
         except Exception as exc:
+            error_text = str(exc)
+            status_match = re.search(r"HTTP (\\d{3})", error_text)
+            status_code = int(status_match.group(1)) if status_match else None
+            lowered_error = error_text.lower()
+            daily_quota = status_code == 429 and any(marker in lowered_error for marker in (
+                "requests per day", "requestsperday", "perday", "daily quota",
+                "day limit exceeded", "_requests_per_day", "requests_per_day",
+            ))
+            if daily_quota:
+                daily_quota_pairs.add((key_position, model_position))
+                if not any(pair not in daily_quota_pairs for pair in pairs):
+                    raise RuntimeError(
+                        f"Gemini quota ប្រចាំថ្ងៃអស់សម្រាប់ផ្នែកទី {index + 1}/{total} លើ Key និង Model ទាំងអស់។ "
+                        "សូមប្រើ API key ពី Google Cloud project ផ្សេងដែលមាន quota ឬរង់ចាំ quota កំណត់ឡើងវិញ រួចចុច Transcript/Translate ម្តងទៀត។ "
+                        "ផ្នែកដែលបានដំណើរការរួចត្រូវបានរក្សាទុកក្នុង cache នៅលើម៉ាស៊ីននេះ។"
+                    ) from exc
+                next_key_position, next_model_position = next(pair for pair in pairs if pair not in daily_quota_pairs)
+                next_key_number = ((start + next_key_position) % len(api_keys)) + 1
+                next_model = ordered_models[next_model_position]
+                set_progress(
+                    phase="transcribing",
+                    message=(f"Gemini ផ្នែក {index + 1}/{total} ដល់ quota ប្រចាំថ្ងៃលើ Key {key_number} និង Model {model}។ "
+                             f"កំពុងសាក Key {next_key_number}/{len(api_keys)} និង Model {next_model}។")
+                )
+                attempt_position = 0
+                continue
+
+            next_pairs = [pair for pair in pairs if pair not in daily_quota_pairs]
             next_attempt = attempt_position + 1
-            next_pair_position = next_attempt % len(pairs)
-            next_key_position, next_model_position = pairs[next_pair_position]
+            next_pair_position = next_attempt % len(next_pairs)
+            next_key_position, next_model_position = next_pairs[next_pair_position]
             next_key_number = ((start + next_key_position) % len(api_keys)) + 1
             next_model = ordered_models[next_model_position]
-            error_summary = " ".join(str(exc).split())[:220]
-            cycle_number = next_attempt // len(pairs) + 1
-            status_match = re.search(r"HTTP (\d{3})", str(exc))
-            status_code = int(status_match.group(1)) if status_match else None
+            error_summary = " ".join(error_text.split())[:220]
+            cycle_number = next_attempt // len(next_pairs) + 1
             retryable = status_code not in {400, 401, 403, 404}
             set_progress(
                 phase="transcribing",
