@@ -2131,18 +2131,17 @@ def gemini_transcribe_chunk(path: Path, api_keys: list[str], index: int, total: 
             break
         key_position, model_position = next_pair
 
-    # Retry transient failures, but stop cycling a key/model pair after Gemini
-    # reports its per-day request quota. These quotas do not recover during a
-    # long transcription job, so retrying the same pair indefinitely looks like
-    # a hang. Other configured projects/models are still tried first.
+    # Skip a key/model pair when Gemini reports a per-day quota, and skip all
+    # models for a key when its project has no prepayment credits. Neither
+    # condition recovers during this job, so endless retries only look like a hang.
     attempt_position = 0
-    daily_quota_pairs: set[tuple[int, int]] = set()
+    unavailable_pairs: set[tuple[int, int]] = set()
     while True:
-        available_pairs = [pair for pair in pairs if pair not in daily_quota_pairs]
+        available_pairs = [pair for pair in pairs if pair not in unavailable_pairs]
         if not available_pairs:
             raise RuntimeError(
-                f"Gemini quota ប្រចាំថ្ងៃអស់សម្រាប់ផ្នែកទី {index + 1}/{total} លើ Key និង Model ទាំងអស់។ "
-                "សូមប្រើ API key ពី Google Cloud project ផ្សេងដែលមាន quota ឬរង់ចាំ quota កំណត់ឡើងវិញ រួចចុច Transcript/Translate ម្តងទៀត។ "
+                f"Gemini quota ឬ credits អស់សម្រាប់ផ្នែកទី {index + 1}/{total} លើ Key និង Model ទាំងអស់។ "
+                "សូមពិនិត្យ billing/quota ឬប្រើ API key ពី Project ផ្សេងដែលនៅមាន quota រួចចុច Transcript/Translate ម្តងទៀត។ "
                 "ផ្នែកដែលបានដំណើរការរួចត្រូវបានរក្សាទុកក្នុង cache នៅលើម៉ាស៊ីននេះ។"
             )
         pair_position = attempt_position % len(available_pairs)
@@ -2169,26 +2168,38 @@ def gemini_transcribe_chunk(path: Path, api_keys: list[str], index: int, total: 
                 "requests per day", "requestsperday", "perday", "daily quota",
                 "day limit exceeded", "_requests_per_day", "requests_per_day",
             ))
-            if daily_quota:
-                daily_quota_pairs.add((key_position, model_position))
-                if not any(pair not in daily_quota_pairs for pair in pairs):
+            project_credits_empty = status_code == 402
+            if daily_quota or project_credits_empty:
+                if project_credits_empty:
+                    unavailable_pairs.update(pair for pair in pairs if pair[0] == key_position)
+                else:
+                    unavailable_pairs.add((key_position, model_position))
+                remaining_pairs = [pair for pair in pairs if pair not in unavailable_pairs]
+                if not remaining_pairs:
                     raise RuntimeError(
-                        f"Gemini quota ប្រចាំថ្ងៃអស់សម្រាប់ផ្នែកទី {index + 1}/{total} លើ Key និង Model ទាំងអស់។ "
-                        "សូមប្រើ API key ពី Google Cloud project ផ្សេងដែលមាន quota ឬរង់ចាំ quota កំណត់ឡើងវិញ រួចចុច Transcript/Translate ម្តងទៀត។ "
+                        f"Gemini quota ឬ credits អស់សម្រាប់ផ្នែកទី {index + 1}/{total} លើ Key និង Model ទាំងអស់។ "
+                        "សូមពិនិត្យ billing/quota ឬប្រើ API key ពី Project ផ្សេងដែលនៅមាន quota រួចចុច Transcript/Translate ម្តងទៀត។ "
                         "ផ្នែកដែលបានដំណើរការរួចត្រូវបានរក្សាទុកក្នុង cache នៅលើម៉ាស៊ីននេះ។"
                     ) from exc
-                next_key_position, next_model_position = next(pair for pair in pairs if pair not in daily_quota_pairs)
+                next_key_position, next_model_position = remaining_pairs[0]
                 next_key_number = ((start + next_key_position) % len(api_keys)) + 1
                 next_model = ordered_models[next_model_position]
-                set_progress(
-                    phase="transcribing",
-                    message=(f"Gemini ផ្នែក {index + 1}/{total} ដល់ quota ប្រចាំថ្ងៃលើ Key {key_number} និង Model {model}។ "
-                             f"កំពុងសាក Key {next_key_number}/{len(api_keys)} និង Model {next_model}។")
-                )
+                if project_credits_empty:
+                    set_progress(
+                        phase="transcribing",
+                        message=(f"Project របស់ Gemini Key {key_number} អស់ prepayment credits។ "
+                                 f"កំពុងសាក Key {next_key_number}/{len(api_keys)} និង Model {next_model}។")
+                    )
+                else:
+                    set_progress(
+                        phase="transcribing",
+                        message=(f"Gemini ផ្នែក {index + 1}/{total} ដល់ quota ប្រចាំថ្ងៃលើ Key {key_number} និង Model {model}។ "
+                                 f"កំពុងសាក Key {next_key_number}/{len(api_keys)} និង Model {next_model}។")
+                    )
                 attempt_position = 0
                 continue
 
-            next_pairs = [pair for pair in pairs if pair not in daily_quota_pairs]
+            next_pairs = [pair for pair in pairs if pair not in unavailable_pairs]
             next_attempt = attempt_position + 1
             next_pair_position = next_attempt % len(next_pairs)
             next_key_position, next_model_position = next_pairs[next_pair_position]
