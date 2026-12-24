@@ -1389,26 +1389,37 @@ class Handler(SimpleHTTPRequestHandler):
                     chunks.append(audio_chunk)
 
                 separated_dir = temp / "separated"
-                separated_parts = []
-                for chunk_index, audio_chunk in enumerate(chunks, 1):
-                    set_progress(
-                        phase="remove-vocals", done=chunk_index - 1, total=len(chunks),
-                        message=(f"AI កំពុង Remove Vocal ផ្នែក {chunk_index}/{len(chunks)} "
-                                 f"({'GPU' if demucs_device == 'cuda' else 'CPU'}) • បំបែកជាផ្នែកខ្លីដើម្បីរក្សា RAM..."),
+                set_progress(
+                    phase="remove-vocals", done=0, total=len(chunks),
+                    message=(f"AI កំពុង Remove Vocal {len(chunks)} ផ្នែក "
+                             f"({'GPU' if demucs_device == 'cuda' else 'CPU'}) • កំពុងបើក model ម្តង..."),
+                )
+                # Keep one Demucs process for every bounded chunk. Its CLI
+                # loads the model once, then processes each track in sequence;
+                # starting it per chunk repeatedly reloads a large model and
+                # adds substantial latency on both CPU and GPU.
+                separated = subprocess.run(
+                    [sys.executable, "-m", "demucs", "--two-stems=vocals", "--other-method", "minus", "-n", "htdemucs",
+                     "--shifts", "2", "--overlap", "0.25", "--device", demucs_device,
+                     "--out", str(separated_dir), *[str(audio_chunk) for audio_chunk in chunks]],
+                    capture_output=True, text=True, timeout=7200,
+                )
+                separated_parts = [
+                    separated_dir / "htdemucs" / audio_chunk.stem / "minus_vocals.wav"
+                    for audio_chunk in chunks
+                ]
+                missing_part = next((index for index, part in enumerate(separated_parts, 1)
+                                     if not part.is_file() or part.stat().st_size == 0), None)
+                if separated.returncode != 0 or missing_part is not None:
+                    detail = (separated.stderr or separated.stdout or "").strip()[-900:]
+                    failed_chunk = missing_part or len(chunks)
+                    raise RuntimeError(
+                        f"AI មិនអាចបំបែកសំឡេងតួអង្គនៅផ្នែក {failed_chunk}/{len(chunks)} បានទេ។ {detail}"
                     )
-                    separated = subprocess.run(
-                        [sys.executable, "-m", "demucs", "--two-stems=vocals", "--other-method", "minus", "-n", "htdemucs",
-                         "--shifts", "2", "--overlap", "0.25", "--device", demucs_device,
-                         "--out", str(separated_dir), str(audio_chunk)],
-                        capture_output=True, text=True, timeout=7200,
-                    )
-                    minus_vocals = separated_dir / "htdemucs" / audio_chunk.stem / "minus_vocals.wav"
-                    if separated.returncode != 0 or not minus_vocals.is_file():
-                        detail = (separated.stderr or separated.stdout or "").strip()[-900:]
-                        raise RuntimeError(
-                            f"AI មិនអាចបំបែកសំឡេងតួអង្គនៅផ្នែក {chunk_index}/{len(chunks)} បានទេ។ {detail}"
-                        )
-                    separated_parts.append(minus_vocals)
+                set_progress(
+                    phase="remove-vocals", done=len(chunks), total=len(chunks),
+                    message=f"បាន Remove Vocal {len(chunks)}/{len(chunks)} ផ្នែក។ កំពុងភ្ជាប់សំឡេង...",
+                )
 
                 background_audio_path.parent.mkdir(parents=True, exist_ok=True)
                 join_command = [ffmpeg, "-nostdin", "-y", "-hide_banner", "-loglevel", "error"]
