@@ -57,6 +57,7 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 GEMINI_MODEL_CYCLE = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-3-flash-preview"]
 GEMINI_PAID_MODELS = {"gemini-4-carbon"}
 GEMINI_MODELS = set(GEMINI_MODEL_CYCLE) | GEMINI_PAID_MODELS
+MAX_GEMINI_API_KEYS = 100
 # Gemini TTS Free Tier can be limited to 3 requests/minute. Serialize calls
 # across batch jobs and keep a conservative 21-second minimum between starts.
 GEMINI_TTS_LOCK = threading.Lock()
@@ -384,7 +385,7 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("សូមបើក ឬបិទភ្ជាប់ឯកសារ SRT ជាមុនសិន។")
             if not api_keys:
                 raise ValueError("សូមបន្ថែម Gemini API Key មុនពេលបកប្រែ។")
-            if len(api_keys) > 20 or any(m not in GEMINI_MODELS for m in models):
+            if len(api_keys) > MAX_GEMINI_API_KEYS or any(m not in GEMINI_MODELS for m in models):
                 raise ValueError("Gemini Key ឬ Model មិនត្រឹមត្រូវទេ។")
             if not models:
                 models = GEMINI_MODEL_CYCLE[:]
@@ -484,7 +485,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(api_keys, list):
                 raise ValueError("បញ្ជី Gemini API Key មិនត្រឹមត្រូវទេ។")
             api_keys = list(dict.fromkeys(key.strip() for key in api_keys if isinstance(key, str) and key.strip()))
-            if not api_keys or len(api_keys) > 20:
+            if not api_keys or len(api_keys) > MAX_GEMINI_API_KEYS:
                 raise ValueError("សូមបញ្ចូល Gemini API Key យ៉ាងតិចមួយ។")
             if not isinstance(models, list):
                 models = []
@@ -583,8 +584,8 @@ class Handler(SimpleHTTPRequestHandler):
             api_keys = list(dict.fromkeys(key.strip() for key in api_keys if isinstance(key, str) and key.strip()))
             if not api_keys:
                 raise ValueError("សូមបន្ថែម Gemini API key យ៉ាងតិចមួយពី Google AI Studio មុនសិន។")
-            if len(api_keys) > 20:
-                raise ValueError("អាចរក្សាទុក Gemini API key បានអតិបរមា 20 គ្រាប់។")
+            if len(api_keys) > MAX_GEMINI_API_KEYS:
+                raise ValueError("អាចរក្សាទុក Gemini API key បានអតិបរមា {MAX_GEMINI_API_KEYS} គ្រាប់។")
             model = self.headers.get("X-Gemini-Model", GEMINI_MODEL).strip()
             try:
                 requested_models = json.loads(self.headers.get("X-Gemini-Models", "[]"))
